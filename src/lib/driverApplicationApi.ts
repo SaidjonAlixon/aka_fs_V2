@@ -26,6 +26,9 @@ export interface ApplicationPayload {
   address: string;
   experience: string;
   cdlType: string;
+  investmentAmount?: string;
+  investmentType?: string;
+  notes?: string;
   documents: {
     licenseFront?: string;
     licenseBack?: string;

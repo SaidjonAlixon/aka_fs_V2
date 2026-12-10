@@ -11,6 +11,9 @@ interface ApplicationBody {
   experience?: string;
   cdlType?: string;
   ssn?: string;
+  investmentAmount?: string;
+  investmentType?: string;
+  notes?: string;
   documents?: {
     ssnImage?: string;
     licenseFront?: string;
@@ -26,6 +29,24 @@ interface ApplicationBody {
 }
 
 function buildTelegramMessage(body: ApplicationBody): string {
+  if (body.position === 'Investor') {
+    const lines: string[] = [
+      '💼 New Investor Application',
+      '',
+      `Position: ${body.position}`,
+      `Name: ${body.name ?? '—'}`,
+      `Phone: ${body.phone ?? '—'}`,
+      `Email: ${body.email ?? '—'}`,
+      `Address: ${body.address ?? '—'}`,
+      `Investment Range: ${body.investmentAmount || '—'}`,
+      `Partnership Type: ${body.investmentType || '—'}`,
+    ];
+    if (body.notes) {
+      lines.push('', 'Notes:', body.notes);
+    }
+    return lines.join('\n');
+  }
+
   const d = body.documents ?? {};
   const lines: string[] = [
     '🚀 New Driver Application',

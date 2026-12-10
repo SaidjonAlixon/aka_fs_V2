@@ -3,7 +3,7 @@ import {
   X, Truck, CheckCircle2, 
   ArrowRight, ArrowLeft, Upload,
   ShieldCheck, MapPin, ChevronRight, ChevronDown,
-  Loader2
+  Loader2, TrendingUp
 } from 'lucide-react';
 import { uploadToBlob, submitApplication, type ApplicationPayload } from '../lib/driverApplicationApi';
 
@@ -12,7 +12,7 @@ interface DriverApplicationFormProps {
   onClose: () => void;
 }
 
-type PositionType = 'company' | 'owner';
+type PositionType = 'company' | 'owner' | 'investor';
 
 const STEP_COUNT = 4;
 
@@ -44,6 +44,10 @@ const initialFormData = {
   truckUnderEngineUrl: '',
   truckTires: null as File | null,
   truckTiresUrl: '',
+  // Investor – Investment Details (Step 3)
+  investmentAmount: '',
+  investmentType: '',
+  investorNotes: '',
 };
 
 const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, onClose }) => {
@@ -128,7 +132,12 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
         documents.tirePhoto = formData.truckTiresUrl || undefined;
       }
 
-      const positionLabel = selectedPosition === 'company' ? 'Company Driver' : 'Owner Operator';
+      const positionLabel =
+        selectedPosition === 'company'
+          ? 'Company Driver'
+          : selectedPosition === 'owner'
+            ? 'Owner Operator'
+            : 'Investor';
       const experience = selectedPosition === 'company'
         ? String(formData.drivingExperienceYears)
         : (formData.experienceYears || '');
@@ -139,8 +148,11 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
         phone: formData.phone || '—',
         email: formData.email || '—',
         address: formData.location || '—',
-        experience,
-        cdlType: `${formData.cdlType || 'Class A'} CDL`,
+        experience: selectedPosition === 'investor' ? '' : experience,
+        cdlType: selectedPosition === 'investor' ? '' : `${formData.cdlType || 'Class A'} CDL`,
+        investmentAmount: selectedPosition === 'investor' ? (formData.investmentAmount || '—') : undefined,
+        investmentType: selectedPosition === 'investor' ? (formData.investmentType || '—') : undefined,
+        notes: selectedPosition === 'investor' ? (formData.investorNotes.trim() || undefined) : undefined,
         documents,
       };
       await submitApplication(payload);
@@ -156,7 +168,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
     {
       id: 'company' as PositionType,
       title: 'Company Driver',
-      description: 'Drive our late-model equipment with full benefits and consistent freight.',
+      description: 'Drive our late-model equipment and consistent freight.',
       tags: ['Weekly Pay', 'Modern Fleet', 'Home Time'],
       icon: Truck
     },
@@ -166,6 +178,13 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
       description: 'Bring your own truck and leverage our nationwide network for maximum earnings.',
       tags: ['High % Pay', 'Fuel Cards', '24/7 Dispatch', 'Flexibility'],
       icon: ShieldCheck
+    },
+    {
+      id: 'investor' as PositionType,
+      title: 'Investor',
+      description: 'Partner with AKA FS LOGISTICS and grow your capital with us.',
+      tags: ['Profit Share', 'Transparent Reports', 'Fleet Growth', 'Safe Returns'],
+      icon: TrendingUp
     }
   ];
 
@@ -195,7 +214,15 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
               Step {currentStep} of {STEP_COUNT} — {
                 currentStep === 1 ? 'Position Selection' :
                 currentStep === 2 ? 'Contact Details' :
-                currentStep === 3 ? (selectedPosition === 'company' ? 'Experience & License' : selectedPosition === 'owner' ? 'Documents & Truck' : 'Professional Experience') : 'Application Review'
+                currentStep === 3 ? (
+                  selectedPosition === 'company'
+                    ? 'Experience & License'
+                    : selectedPosition === 'owner'
+                      ? 'Documents & Truck'
+                      : selectedPosition === 'investor'
+                        ? 'Investment Details'
+                        : 'Professional Experience'
+                ) : 'Application Review'
               }
             </p>
           </div>
@@ -696,6 +723,72 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
               </div>
             )}
 
+            {currentStep === 3 && selectedPosition === 'investor' && (
+              <div className="animate-in fade-in slide-in-from-right-4 duration-500 space-y-6">
+                <h3 className="text-xl font-space font-black text-text-primary uppercase tracking-tight">Investment Details</h3>
+
+                <div className="space-y-3">
+                  <label className="text-[10px] font-mono font-bold text-text-primary uppercase tracking-[0.2em] block">Estimated Investment Range</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {['$25,000 – $50,000', '$50,000 – $100,000', '$100,000 – $250,000', '$250,000+'].map((range) => (
+                      <button
+                        key={range}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, investmentAmount: range })}
+                        className={`p-4 text-left border font-mono text-xs uppercase tracking-wider transition-all ${
+                          formData.investmentAmount === range
+                            ? 'bg-lime-dark/10 dark:bg-lime/10 border-lime-dark dark:border-lime text-lime-dark dark:text-lime font-bold'
+                            : 'bg-foreground/[0.03] border-foreground/10 text-text-secondary hover:border-foreground/25 hover:text-text-primary'
+                        }`}
+                      >
+                        {range}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <label className="text-[10px] font-mono font-bold text-text-primary uppercase tracking-[0.2em] block">Partnership Model</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {['Profit Share', 'Fleet Growth', 'Truck Financing', 'Silent Partner'].map((model) => (
+                      <button
+                        key={model}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, investmentType: model })}
+                        className={`p-4 text-left border font-mono text-xs uppercase tracking-wider transition-all ${
+                          formData.investmentType === model
+                            ? 'bg-lime-dark/10 dark:bg-lime/10 border-lime-dark dark:border-lime text-lime-dark dark:text-lime font-bold'
+                            : 'bg-foreground/[0.03] border-foreground/10 text-text-secondary hover:border-foreground/25 hover:text-text-primary'
+                        }`}
+                      >
+                        {model}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-mono text-text-secondary uppercase tracking-[0.2em]">Additional Notes / Goals (Optional)</label>
+                  <textarea
+                    rows={4}
+                    placeholder="Tell us about your investment goals or preferred timeline..."
+                    className="w-full bg-foreground/[0.03] border border-foreground/10 p-4 text-text-primary placeholder:text-text-secondary/50 focus:border-lime-dark dark:focus:border-lime focus:outline-none transition-all font-medium resize-none"
+                    value={formData.investorNotes}
+                    onChange={(e) => setFormData({ ...formData, investorNotes: e.target.value })}
+                  />
+                </div>
+
+                <label className="flex items-start gap-4 cursor-pointer group">
+                  <div className="relative mt-0.5">
+                    <input type="checkbox" className="peer sr-only" checked={formData.termsAccepted} onChange={(e) => setFormData({ ...formData, termsAccepted: e.target.checked })} />
+                    <div className="w-5 h-5 bg-transparent border-2 border-foreground/30 rounded-sm peer-checked:bg-lime-dark dark:peer-checked:bg-lime peer-checked:border-lime-dark dark:peer-checked:border-lime transition-all" />
+                    <CheckCircle2 className="absolute top-0 left-0 w-5 h-5 text-white dark:text-black opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" />
+                  </div>
+                  <span className="text-sm text-text-primary leading-relaxed">Accept terms and conditions</span>
+                </label>
+              </div>
+            )}
+
             {currentStep === 4 && (
               <div className="animate-in fade-in slide-in-from-right-4 duration-500 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
@@ -703,7 +796,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
                     <div>
                       <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Selected Position</div>
                       <div className="text-lime-dark dark:text-lime font-space font-black uppercase text-lg md:text-xl">
-                        {selectedPosition === 'company' ? 'Company Driver' : selectedPosition === 'owner' ? 'Owner Operator' : ''}
+                        {selectedPosition === 'company' ? 'Company Driver' : selectedPosition === 'owner' ? 'Owner Operator' : selectedPosition === 'investor' ? 'Investor' : ''}
                       </div>
                     </div>
                     <div>
@@ -720,17 +813,36 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
                       <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Email</div>
                       <div className="text-text-primary font-space font-bold uppercase">{formData.email || '—'}</div>
                     </div>
-                    <div>
-                      <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">CDL / Experience</div>
-                      <div className="text-text-primary font-space font-bold uppercase">
-                        {selectedPosition === 'company'
-                          ? `${(formData.cdlType || 'Class A').toUpperCase()} • ${formData.drivingExperienceYears} YRS`
-                          : `${(formData.cdlType || 'Class A').toUpperCase()} • ${formData.experienceYears || '—'}`
-                        }
+                    {selectedPosition === 'investor' ? (
+                      <>
+                        <div>
+                          <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Investment Range</div>
+                          <div className="text-text-primary font-space font-bold uppercase">{formData.investmentAmount || '—'}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Partnership Model</div>
+                          <div className="text-text-primary font-space font-bold uppercase">{formData.investmentType || '—'}</div>
+                        </div>
+                      </>
+                    ) : (
+                      <div>
+                        <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">CDL / Experience</div>
+                        <div className="text-text-primary font-space font-bold uppercase">
+                          {selectedPosition === 'company'
+                            ? `${(formData.cdlType || 'Class A').toUpperCase()} • ${formData.drivingExperienceYears} YRS`
+                            : `${(formData.cdlType || 'Class A').toUpperCase()} • ${formData.experienceYears || '—'}`
+                          }
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
+                {selectedPosition === 'investor' && formData.investorNotes.trim() && (
+                  <div>
+                    <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Notes</div>
+                    <div className="text-text-primary/80 text-sm font-mono whitespace-pre-wrap">{formData.investorNotes.trim()}</div>
+                  </div>
+                )}
                 {selectedPosition === 'company' && (formData.licenseFront || formData.licenseBack || formData.medicalCard || formData.resumeDoc) && (
                   <div>
                     <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Documents</div>

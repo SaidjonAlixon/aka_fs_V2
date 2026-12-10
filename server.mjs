@@ -47,32 +47,51 @@ app.post('/api/applications', async (req, res) => {
     const body = req.body ?? {};
     const d = body.documents ?? {};
 
-    const lines = [
-      '🚀 New Driver Application',
-      '',
-      `Position: ${body.position ?? '—'}`,
-      `Name: ${body.name ?? '—'}`,
-      `Phone: ${body.phone ?? '—'}`,
-      `Email: ${body.email ?? '—'}`,
-      `Address: ${body.address ?? '—'}`,
-      `Experience: ${body.experience ?? '—'}`,
-      `CDL Type: ${body.cdlType ?? '—'}`,
-      '',
-      `Documents: 📎 ${Object.values(d).filter(Boolean).length} file(s)`,
-      '',
-    ];
+    let text;
+    if (body.position === 'Investor') {
+      const investorLines = [
+        '💼 New Investor Application',
+        '',
+        `Position: ${body.position}`,
+        `Name: ${body.name ?? '—'}`,
+        `Phone: ${body.phone ?? '—'}`,
+        `Email: ${body.email ?? '—'}`,
+        `Address: ${body.address ?? '—'}`,
+        `Investment Range: ${body.investmentAmount || '—'}`,
+        `Partnership Type: ${body.investmentType || '—'}`,
+      ];
+      if (body.notes) {
+        investorLines.push('', 'Notes:', body.notes);
+      }
+      text = investorLines.join('\n');
+    } else {
+      const lines = [
+        '🚀 New Driver Application',
+        '',
+        `Position: ${body.position ?? '—'}`,
+        `Name: ${body.name ?? '—'}`,
+        `Phone: ${body.phone ?? '—'}`,
+        `Email: ${body.email ?? '—'}`,
+        `Address: ${body.address ?? '—'}`,
+        `Experience: ${body.experience ?? '—'}`,
+        `CDL Type: ${body.cdlType ?? '—'}`,
+        '',
+        `Documents: 📎 ${Object.values(d).filter(Boolean).length} file(s)`,
+        '',
+      ];
 
-    if (d.licenseFront) lines.push(`📎 Driver License Front: ${d.licenseFront}`);
-    if (d.licenseBack) lines.push(`📎 Driver License Back: ${d.licenseBack}`);
-    if (d.medicalCard) lines.push(`📎 Medical Card: ${d.medicalCard}`);
-    if (d.truckInspection) lines.push(`📎 Truck Inspection: ${d.truckInspection}`);
-    if (d.enginePhoto) lines.push(`📎 Engine Photo: ${d.enginePhoto}`);
-    if (d.underEnginePhoto) lines.push(`📎 Under Engine Photo: ${d.underEnginePhoto}`);
-    if (d.tirePhoto) lines.push(`📎 Tire Photo: ${d.tirePhoto}`);
-    if (d.resume) lines.push(`📎 Resume: ${d.resume}`);
-    if (d.capCard) lines.push(`📎 CAP Card: ${d.capCard}`);
+      if (d.licenseFront) lines.push(`📎 Driver License Front: ${d.licenseFront}`);
+      if (d.licenseBack) lines.push(`📎 Driver License Back: ${d.licenseBack}`);
+      if (d.medicalCard) lines.push(`📎 Medical Card: ${d.medicalCard}`);
+      if (d.truckInspection) lines.push(`📎 Truck Inspection: ${d.truckInspection}`);
+      if (d.enginePhoto) lines.push(`📎 Engine Photo: ${d.enginePhoto}`);
+      if (d.underEnginePhoto) lines.push(`📎 Under Engine Photo: ${d.underEnginePhoto}`);
+      if (d.tirePhoto) lines.push(`📎 Tire Photo: ${d.tirePhoto}`);
+      if (d.resume) lines.push(`📎 Resume: ${d.resume}`);
+      if (d.capCard) lines.push(`📎 CAP Card: ${d.capCard}`);
 
-    const text = lines.join('\n');
+      text = lines.join('\n');
+    }
     const url = `https://api.telegram.org/bot${token}/sendMessage`;
 
     const tgRes = await fetch(url, {
