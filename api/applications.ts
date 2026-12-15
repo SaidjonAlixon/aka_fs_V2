@@ -11,9 +11,7 @@ interface ApplicationBody {
   experience?: string;
   cdlType?: string;
   ssn?: string;
-  investmentAmount?: string;
-  investmentType?: string;
-  notes?: string;
+  hearAboutUs?: string;
   documents?: {
     ssnImage?: string;
     licenseFront?: string;
@@ -30,6 +28,7 @@ interface ApplicationBody {
 
 function buildTelegramMessage(body: ApplicationBody): string {
   if (body.position === 'Investor') {
+    const d = body.documents ?? {};
     const lines: string[] = [
       '💼 New Investor Application',
       '',
@@ -38,12 +37,16 @@ function buildTelegramMessage(body: ApplicationBody): string {
       `Phone: ${body.phone ?? '—'}`,
       `Email: ${body.email ?? '—'}`,
       `Address: ${body.address ?? '—'}`,
-      `Investment Range: ${body.investmentAmount || '—'}`,
-      `Partnership Type: ${body.investmentType || '—'}`,
+      `How did you hear about us?: ${body.hearAboutUs || '—'}`,
+      '',
+      `Documents: 📎 ${Object.values(d).filter(Boolean).length} file(s)`,
+      '',
     ];
-    if (body.notes) {
-      lines.push('', 'Notes:', body.notes);
-    }
+    if (d.capCard) lines.push(`📎 Registration Card (CAP): ${d.capCard}`);
+    if (d.truckInspection) lines.push(`📎 Annual Truck Inspection: ${d.truckInspection}`);
+    if (d.enginePhoto) lines.push(`📎 Truck Photo – Engine: ${d.enginePhoto}`);
+    if (d.underEnginePhoto) lines.push(`📎 Truck Photo – Under Engine: ${d.underEnginePhoto}`);
+    if (d.tirePhoto) lines.push(`📎 Truck Photo – Tires: ${d.tirePhoto}`);
     return lines.join('\n');
   }
 

@@ -57,12 +57,16 @@ app.post('/api/applications', async (req, res) => {
         `Phone: ${body.phone ?? '—'}`,
         `Email: ${body.email ?? '—'}`,
         `Address: ${body.address ?? '—'}`,
-        `Investment Range: ${body.investmentAmount || '—'}`,
-        `Partnership Type: ${body.investmentType || '—'}`,
+        `How did you hear about us?: ${body.hearAboutUs || '—'}`,
+        '',
+        `Documents: 📎 ${Object.values(d).filter(Boolean).length} file(s)`,
+        '',
       ];
-      if (body.notes) {
-        investorLines.push('', 'Notes:', body.notes);
-      }
+      if (d.capCard) investorLines.push(`📎 Registration Card (CAP): ${d.capCard}`);
+      if (d.truckInspection) investorLines.push(`📎 Annual Truck Inspection: ${d.truckInspection}`);
+      if (d.enginePhoto) investorLines.push(`📎 Truck Photo – Engine: ${d.enginePhoto}`);
+      if (d.underEnginePhoto) investorLines.push(`📎 Truck Photo – Under Engine: ${d.underEnginePhoto}`);
+      if (d.tirePhoto) investorLines.push(`📎 Truck Photo – Tires: ${d.tirePhoto}`);
       text = investorLines.join('\n');
     } else {
       const lines = [

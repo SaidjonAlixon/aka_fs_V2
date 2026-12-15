@@ -44,10 +44,10 @@ const initialFormData = {
   truckUnderEngineUrl: '',
   truckTires: null as File | null,
   truckTiresUrl: '',
-  // Investor – Investment Details (Step 3)
-  investmentAmount: '',
-  investmentType: '',
-  investorNotes: '',
+  // Investor – Contact + Documents (DELO-style questions)
+  hearAboutUs: '',
+  capCard: null as File | null,
+  capCardUrl: '',
 };
 
 const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, onClose }) => {
@@ -55,9 +55,11 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
   const [selectedPosition, setSelectedPosition] = useState<PositionType | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [cdlDropdownOpen, setCdlDropdownOpen] = useState(false);
+  const [hearAboutOpen, setHearAboutOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const cdlDropdownRef = useRef<HTMLDivElement>(null);
+  const hearAboutRef = useRef<HTMLDivElement>(null);
   
   // Form State
   const [formData, setFormData] = useState(initialFormData);
@@ -73,6 +75,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
       setSelectedPosition(null);
       setFormData(initialFormData);
       setCdlDropdownOpen(false);
+      setHearAboutOpen(false);
       setIsSubmitting(false);
       setSubmitError(null);
     } else {
@@ -89,11 +92,21 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
   const truckEngineRef = useRef<HTMLInputElement>(null);
   const truckUnderEngineRef = useRef<HTMLInputElement>(null);
   const truckTiresRef = useRef<HTMLInputElement>(null);
+  const capCardRef = useRef<HTMLInputElement>(null);
 
   const CDL_OPTIONS = [
     { value: 'Class A', label: 'CLASS A CDL' },
     { value: 'Class B', label: 'CLASS B CDL' },
     { value: 'Class C', label: 'CLASS C CDL' },
+  ];
+
+  const HEAR_ABOUT_OPTIONS = [
+    'Facebook',
+    'Instagram',
+    'Referral / Friend',
+    'Google Search',
+    'Job Board',
+    'Other',
   ];
 
   useEffect(() => {
@@ -105,10 +118,69 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
     return () => document.removeEventListener('click', close);
   }, [cdlDropdownOpen]);
 
+  useEffect(() => {
+    if (!hearAboutOpen) return;
+    const close = (e: MouseEvent) => {
+      if (hearAboutRef.current && !hearAboutRef.current.contains(e.target as Node)) setHearAboutOpen(false);
+    };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [hearAboutOpen]);
+
   if (!isOpen && !isVisible) return null;
 
-  const nextStep = () => { setSubmitError(null); setCurrentStep(prev => Math.min(prev + 1, STEP_COUNT)); };
-  const prevStep = () => setCurrentStep(prev => Math.max(prev - 1, 1));
+  const contactComplete =
+    formData.firstName.trim() !== '' &&
+    formData.lastName.trim() !== '' &&
+    formData.email.trim() !== '' &&
+    formData.phone.trim() !== '' &&
+    formData.location.trim() !== '' &&
+    (selectedPosition !== 'investor' || formData.hearAboutUs.trim() !== '');
+
+  const investorDocsComplete =
+    !!formData.capCardUrl &&
+    !!formData.annualTruckInspectionUrl &&
+    !!formData.truckEngineUrl &&
+    !!formData.truckUnderEngineUrl &&
+    !!formData.truckTiresUrl;
+
+  const companyDocsComplete =
+    !!formData.licenseFrontUrl &&
+    !!formData.licenseBackUrl &&
+    !!formData.medicalCardUrl &&
+    formData.termsAccepted;
+
+  const ownerDocsComplete =
+    !!formData.licenseFrontUrl &&
+    !!formData.licenseBackUrl &&
+    !!formData.medicalCardUrl &&
+    !!formData.annualTruckInspectionUrl &&
+    !!formData.truckEngineUrl &&
+    !!formData.truckUnderEngineUrl &&
+    !!formData.truckTiresUrl &&
+    formData.termsAccepted;
+
+  const canContinue =
+    currentStep === 1
+      ? !!selectedPosition
+      : currentStep === 2
+        ? contactComplete
+        : currentStep === 3
+          ? selectedPosition === 'investor'
+            ? investorDocsComplete
+            : selectedPosition === 'company'
+              ? companyDocsComplete
+              : selectedPosition === 'owner'
+                ? ownerDocsComplete
+                : false
+          : true;
+
+  const nextStep = () => {
+    if (!canContinue) return;
+    setSubmitError(null);
+    setCurrentStep((prev) => Math.min(prev + 1, STEP_COUNT));
+  };
+  const prevStep = () => setCurrentStep((prev) => Math.max(prev - 1, 1));
 
   async function handleSubmitApplication() {
     if (!selectedPosition || !formData.termsAccepted) return;
@@ -126,6 +198,12 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
         documents.licenseFront = formData.licenseFrontUrl || undefined;
         documents.licenseBack = formData.licenseBackUrl || undefined;
         documents.medicalCard = formData.medicalCardUrl || undefined;
+        documents.truckInspection = formData.annualTruckInspectionUrl || undefined;
+        documents.enginePhoto = formData.truckEngineUrl || undefined;
+        documents.underEnginePhoto = formData.truckUnderEngineUrl || undefined;
+        documents.tirePhoto = formData.truckTiresUrl || undefined;
+      } else if (selectedPosition === 'investor') {
+        documents.capCard = formData.capCardUrl || undefined;
         documents.truckInspection = formData.annualTruckInspectionUrl || undefined;
         documents.enginePhoto = formData.truckEngineUrl || undefined;
         documents.underEnginePhoto = formData.truckUnderEngineUrl || undefined;
@@ -150,9 +228,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
         address: formData.location || '—',
         experience: selectedPosition === 'investor' ? '' : experience,
         cdlType: selectedPosition === 'investor' ? '' : `${formData.cdlType || 'Class A'} CDL`,
-        investmentAmount: selectedPosition === 'investor' ? (formData.investmentAmount || '—') : undefined,
-        investmentType: selectedPosition === 'investor' ? (formData.investmentType || '—') : undefined,
-        notes: selectedPosition === 'investor' ? (formData.investorNotes.trim() || undefined) : undefined,
+        hearAboutUs: selectedPosition === 'investor' ? (formData.hearAboutUs || '—') : undefined,
         documents,
       };
       await submitApplication(payload);
@@ -182,7 +258,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
     {
       id: 'investor' as PositionType,
       title: 'Investor',
-      description: 'Partner with AKA FS LOGISTICS and grow your capital with us.',
+      description: 'Partner with AKA FS LLC and grow your capital with us.',
       tags: ['Profit Share', 'Transparent Reports', 'Fleet Growth', 'Safe Returns'],
       icon: TrendingUp
     }
@@ -205,7 +281,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-lime-dark/10 dark:bg-lime/10 border border-lime-dark/20 dark:border-lime/20 rounded-full mb-3 text-[10px] font-black tracking-widest text-lime-dark dark:text-lime uppercase font-mono">
               <Truck className="w-3 h-3" />
-              AKA FS LOGISTICS
+              AKA FS LLC
             </div>
             <h2 className="text-2xl md:text-3xl font-black text-text-primary uppercase tracking-tighter">
               Driver Application
@@ -220,7 +296,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
                     : selectedPosition === 'owner'
                       ? 'Documents & Truck'
                       : selectedPosition === 'investor'
-                        ? 'Investment Details'
+                        ? 'Documents & Truck'
                         : 'Professional Experience'
                 ) : 'Application Review'
               }
@@ -341,18 +417,60 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-[10px] font-mono text-text-secondary uppercase tracking-[0.2em]">Current Location (City, State)</label>
+                  <label className="text-[10px] font-mono text-text-secondary uppercase tracking-[0.2em]">
+                    {selectedPosition === 'investor' ? 'Home Address' : 'Current Location (City, State)'}
+                  </label>
                   <div className="relative">
                     <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary/30 w-5 h-5" />
                     <input 
                       type="text" 
-                      placeholder="e.g. Chicago, IL"
+                      placeholder={selectedPosition === 'investor' ? 'Enter your home address' : 'e.g. Chicago, IL'}
                       className="w-full bg-foreground/[0.03] border border-foreground/10 p-4 pl-12 text-text-primary placeholder:text-text-secondary/50 focus:border-lime-dark dark:focus:border-lime focus:outline-none transition-all uppercase font-medium"
                       value={formData.location}
                       onChange={(e) => setFormData({...formData, location: e.target.value})}
                     />
                   </div>
                 </div>
+                {selectedPosition === 'investor' && (
+                  <div className="space-y-2 md:col-span-2" ref={hearAboutRef}>
+                    <label className="text-[10px] font-mono text-text-secondary uppercase tracking-[0.2em]">
+                      How did you hear about us? <span className="text-lime-dark dark:text-lime">*</span>
+                    </label>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setHearAboutOpen((o) => !o)}
+                        className="w-full flex items-center justify-between px-4 py-4 border border-foreground/10 bg-foreground/[0.03] text-left font-medium uppercase transition-all hover:border-foreground/25"
+                      >
+                        <span className={formData.hearAboutUs ? 'text-text-primary' : 'text-text-secondary/50'}>
+                          {formData.hearAboutUs || 'Select an option...'}
+                        </span>
+                        <ChevronDown className={`w-5 h-5 text-text-secondary transition-transform ${hearAboutOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {hearAboutOpen && (
+                        <div className="absolute top-full left-0 right-0 mt-1 border border-foreground/10 overflow-hidden rounded-sm bg-background z-10 shadow-xl">
+                          {HEAR_ABOUT_OPTIONS.map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => {
+                                setFormData({ ...formData, hearAboutUs: opt });
+                                setHearAboutOpen(false);
+                              }}
+                              className={`w-full text-left px-4 py-3 border-b border-foreground/5 last:border-b-0 transition-all font-medium ${
+                                formData.hearAboutUs === opt
+                                  ? 'bg-lime-dark/10 dark:bg-lime/10 text-lime-dark dark:text-lime font-bold'
+                                  : 'bg-foreground/[0.03] text-text-secondary hover:bg-foreground/5 hover:text-text-primary'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -725,67 +843,105 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
 
             {currentStep === 3 && selectedPosition === 'investor' && (
               <div className="animate-in fade-in slide-in-from-right-4 duration-500 space-y-6">
-                <h3 className="text-xl font-space font-black text-text-primary uppercase tracking-tight">Investment Details</h3>
+                <h3 className="text-xl font-space font-black text-text-primary uppercase tracking-tight">Documents & Truck</h3>
 
-                <div className="space-y-3">
-                  <label className="text-[10px] font-mono font-bold text-text-primary uppercase tracking-[0.2em] block">Estimated Investment Range</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {['$25,000 – $50,000', '$50,000 – $100,000', '$100,000 – $250,000', '$250,000+'].map((range) => (
-                      <button
-                        key={range}
-                        type="button"
-                        onClick={() => setFormData({ ...formData, investmentAmount: range })}
-                        className={`p-4 text-left border font-mono text-xs uppercase tracking-wider transition-all ${
-                          formData.investmentAmount === range
-                            ? 'bg-lime-dark/10 dark:bg-lime/10 border-lime-dark dark:border-lime text-lime-dark dark:text-lime font-bold'
-                            : 'bg-foreground/[0.03] border-foreground/10 text-text-secondary hover:border-foreground/25 hover:text-text-primary'
-                        }`}
+                <div className={`space-y-2 p-4 rounded-sm border ${formData.capCardUrl ? 'border-lime-dark/40 dark:border-lime/40 bg-lime-dark/5 dark:bg-lime/5' : 'border-foreground/15 bg-foreground/[0.02]'}`}>
+                  <label className="text-[10px] font-mono font-bold text-text-primary uppercase tracking-[0.2em] block">Registration Card (CAP Card)</label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      ref={capCardRef}
+                      type="file"
+                      accept="image/*,.pdf"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        setFormData((prev) => ({ ...prev, capCard: file, capCardUrl: '' }));
+                        if (file) {
+                          try {
+                            const url = await uploadToBlob(file);
+                            setFormData((prev) => ({ ...prev, capCardUrl: url }));
+                          } catch {}
+                        }
+                      }}
+                    />
+                    <button type="button" onClick={() => capCardRef.current?.click()} className="px-5 py-3 border-2 border-foreground/30 bg-foreground/5 text-text-primary text-xs font-mono font-bold uppercase tracking-widest hover:border-lime-dark dark:hover:border-lime hover:bg-lime-dark/10 dark:hover:bg-lime/10 transition-all">
+                      Choose file
+                    </button>
+                    <span className={`text-sm font-mono ${formData.capCardUrl ? 'text-lime-dark dark:text-lime' : 'text-text-secondary'}`}>
+                      {formData.capCard ? (formData.capCardUrl ? 'Uploaded' : formData.capCard.name) : 'PDF, JPG, PNG up to 10MB'}
+                    </span>
+                    {formData.capCardUrl && <CheckCircle2 className="w-5 h-5 text-lime-dark dark:text-lime" />}
+                  </div>
+                </div>
+
+                <div className={`space-y-2 p-4 rounded-sm border ${formData.annualTruckInspectionUrl ? 'border-lime-dark/40 dark:border-lime/40 bg-lime-dark/5 dark:bg-lime/5' : 'border-foreground/15 bg-foreground/[0.02]'}`}>
+                  <label className="text-[10px] font-mono font-bold text-text-primary uppercase tracking-[0.2em] block">Annual Truck Inspection</label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      ref={annualInspectionRef}
+                      type="file"
+                      accept="image/*,.pdf"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        setFormData((prev) => ({ ...prev, annualTruckInspection: file, annualTruckInspectionUrl: '' }));
+                        if (file) {
+                          try {
+                            const url = await uploadToBlob(file);
+                            setFormData((prev) => ({ ...prev, annualTruckInspectionUrl: url }));
+                          } catch {}
+                        }
+                      }}
+                    />
+                    <button type="button" onClick={() => annualInspectionRef.current?.click()} className="px-5 py-3 border-2 border-foreground/30 bg-foreground/5 text-text-primary text-xs font-mono font-bold uppercase tracking-widest hover:border-lime-dark dark:hover:border-lime hover:bg-lime-dark/10 dark:hover:bg-lime/10 transition-all">
+                      Choose file
+                    </button>
+                    <span className={`text-sm font-mono ${formData.annualTruckInspectionUrl ? 'text-lime-dark dark:text-lime' : 'text-text-secondary'}`}>
+                      {formData.annualTruckInspection ? (formData.annualTruckInspectionUrl ? 'Uploaded' : formData.annualTruckInspection.name) : 'PDF, JPG, PNG up to 10MB'}
+                    </span>
+                    {formData.annualTruckInspectionUrl && <CheckCircle2 className="w-5 h-5 text-lime-dark dark:text-lime" />}
+                  </div>
+                </div>
+
+                <div className="space-y-3 p-4 rounded-sm border border-foreground/15 bg-foreground/[0.02]">
+                  <label className="text-[10px] font-mono font-bold text-text-primary uppercase tracking-[0.2em] block">Truck Pictures</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {([
+                      { key: 'truckEngine', urlKey: 'truckEngineUrl', label: 'Engine', ref: truckEngineRef },
+                      { key: 'truckUnderEngine', urlKey: 'truckUnderEngineUrl', label: 'Under Engine', ref: truckUnderEngineRef },
+                      { key: 'truckTires', urlKey: 'truckTiresUrl', label: 'Tires', ref: truckTiresRef },
+                    ] as const).map((item) => (
+                      <div
+                        key={item.key}
+                        className={`space-y-2 p-3 rounded border ${formData[item.urlKey] ? 'border-lime-dark/40 dark:border-lime/40 bg-lime-dark/5 dark:bg-lime/5' : 'border-dashed border-foreground/15 bg-foreground/5'}`}
                       >
-                        {range}
-                      </button>
+                        <div className="text-[9px] font-mono text-text-secondary/70 uppercase tracking-widest">{item.label}</div>
+                        <input
+                          ref={item.ref}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0] ?? null;
+                            setFormData((prev) => ({ ...prev, [item.key]: file, [item.urlKey]: '' }));
+                            if (file) {
+                              try {
+                                const url = await uploadToBlob(file);
+                                setFormData((prev) => ({ ...prev, [item.urlKey]: url }));
+                              } catch {}
+                            }
+                          }}
+                        />
+                        <button type="button" onClick={() => item.ref.current?.click()} className="px-3 py-2 border border-foreground/30 bg-foreground/5 text-text-primary text-[10px] font-mono uppercase tracking-wider hover:border-lime-dark dark:hover:border-lime transition-all">
+                          Choose file
+                        </button>
+                        <div className={`text-xs font-mono truncate ${formData[item.urlKey] ? 'text-lime-dark dark:text-lime' : 'text-text-secondary/50'}`}>
+                          {formData[item.key] ? (formData[item.urlKey] ? 'Uploaded' : formData[item.key]?.name) : 'Required'}
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>
-
-                <div className="space-y-3">
-                  <label className="text-[10px] font-mono font-bold text-text-primary uppercase tracking-[0.2em] block">Partnership Model</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {['Profit Share', 'Fleet Growth', 'Truck Financing', 'Silent Partner'].map((model) => (
-                      <button
-                        key={model}
-                        type="button"
-                        onClick={() => setFormData({ ...formData, investmentType: model })}
-                        className={`p-4 text-left border font-mono text-xs uppercase tracking-wider transition-all ${
-                          formData.investmentType === model
-                            ? 'bg-lime-dark/10 dark:bg-lime/10 border-lime-dark dark:border-lime text-lime-dark dark:text-lime font-bold'
-                            : 'bg-foreground/[0.03] border-foreground/10 text-text-secondary hover:border-foreground/25 hover:text-text-primary'
-                        }`}
-                      >
-                        {model}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[10px] font-mono text-text-secondary uppercase tracking-[0.2em]">Additional Notes / Goals (Optional)</label>
-                  <textarea
-                    rows={4}
-                    placeholder="Tell us about your investment goals or preferred timeline..."
-                    className="w-full bg-foreground/[0.03] border border-foreground/10 p-4 text-text-primary placeholder:text-text-secondary/50 focus:border-lime-dark dark:focus:border-lime focus:outline-none transition-all font-medium resize-none"
-                    value={formData.investorNotes}
-                    onChange={(e) => setFormData({ ...formData, investorNotes: e.target.value })}
-                  />
-                </div>
-
-                <label className="flex items-start gap-4 cursor-pointer group">
-                  <div className="relative mt-0.5">
-                    <input type="checkbox" className="peer sr-only" checked={formData.termsAccepted} onChange={(e) => setFormData({ ...formData, termsAccepted: e.target.checked })} />
-                    <div className="w-5 h-5 bg-transparent border-2 border-foreground/30 rounded-sm peer-checked:bg-lime-dark dark:peer-checked:bg-lime peer-checked:border-lime-dark dark:peer-checked:border-lime transition-all" />
-                    <CheckCircle2 className="absolute top-0 left-0 w-5 h-5 text-white dark:text-black opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" />
-                  </div>
-                  <span className="text-sm text-text-primary leading-relaxed">Accept terms and conditions</span>
-                </label>
               </div>
             )}
 
@@ -807,6 +963,12 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
                       <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Phone</div>
                       <div className="text-text-primary font-space font-bold uppercase">{formData.phone || '—'}</div>
                     </div>
+                    <div>
+                      <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">
+                        {selectedPosition === 'investor' ? 'Location' : 'Address'}
+                      </div>
+                      <div className="text-text-primary font-space font-bold uppercase">{formData.location || '—'}</div>
+                    </div>
                   </div>
                   <div className="space-y-6">
                     <div>
@@ -814,16 +976,10 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
                       <div className="text-text-primary font-space font-bold uppercase">{formData.email || '—'}</div>
                     </div>
                     {selectedPosition === 'investor' ? (
-                      <>
-                        <div>
-                          <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Investment Range</div>
-                          <div className="text-text-primary font-space font-bold uppercase">{formData.investmentAmount || '—'}</div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Partnership Model</div>
-                          <div className="text-text-primary font-space font-bold uppercase">{formData.investmentType || '—'}</div>
-                        </div>
-                      </>
+                      <div>
+                        <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">How did you hear about us?</div>
+                        <div className="text-text-primary font-space font-bold uppercase">{formData.hearAboutUs || '—'}</div>
+                      </div>
                     ) : (
                       <div>
                         <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">CDL / Experience</div>
@@ -837,10 +993,51 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
                     )}
                   </div>
                 </div>
-                {selectedPosition === 'investor' && formData.investorNotes.trim() && (
+                {selectedPosition === 'investor' && (formData.capCard || formData.annualTruckInspection || formData.truckEngine || formData.truckUnderEngine || formData.truckTires) && (
                   <div>
-                    <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Notes</div>
-                    <div className="text-text-primary/80 text-sm font-mono whitespace-pre-wrap">{formData.investorNotes.trim()}</div>
+                    <div className="text-[10px] font-mono text-text-secondary/60 uppercase tracking-[0.2em] mb-1">Documents</div>
+                    <div className="text-text-primary/80 text-sm font-mono space-y-1">
+                      {formData.capCard && (
+                        <div>
+                          Registration Card (CAP):{' '}
+                          {formData.capCardUrl ? (
+                            <a href={formData.capCardUrl} target="_blank" rel="noreferrer" className="text-lime-dark dark:text-lime underline break-all">{formData.capCardUrl}</a>
+                          ) : formData.capCard.name}
+                        </div>
+                      )}
+                      {formData.annualTruckInspection && (
+                        <div>
+                          Annual Truck Inspection:{' '}
+                          {formData.annualTruckInspectionUrl ? (
+                            <a href={formData.annualTruckInspectionUrl} target="_blank" rel="noreferrer" className="text-lime-dark dark:text-lime underline break-all">{formData.annualTruckInspectionUrl}</a>
+                          ) : formData.annualTruckInspection.name}
+                        </div>
+                      )}
+                      {formData.truckEngine && (
+                        <div>
+                          Truck Photo – Engine:{' '}
+                          {formData.truckEngineUrl ? (
+                            <a href={formData.truckEngineUrl} target="_blank" rel="noreferrer" className="text-lime-dark dark:text-lime underline break-all">{formData.truckEngineUrl}</a>
+                          ) : formData.truckEngine.name}
+                        </div>
+                      )}
+                      {formData.truckUnderEngine && (
+                        <div>
+                          Truck Photo – Under Engine:{' '}
+                          {formData.truckUnderEngineUrl ? (
+                            <a href={formData.truckUnderEngineUrl} target="_blank" rel="noreferrer" className="text-lime-dark dark:text-lime underline break-all">{formData.truckUnderEngineUrl}</a>
+                          ) : formData.truckUnderEngine.name}
+                        </div>
+                      )}
+                      {formData.truckTires && (
+                        <div>
+                          Truck Photo – Tires:{' '}
+                          {formData.truckTiresUrl ? (
+                            <a href={formData.truckTiresUrl} target="_blank" rel="noreferrer" className="text-lime-dark dark:text-lime underline break-all">{formData.truckTiresUrl}</a>
+                          ) : formData.truckTires.name}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
                 {selectedPosition === 'company' && (formData.licenseFront || formData.licenseBack || formData.medicalCard || formData.resumeDoc) && (
@@ -883,7 +1080,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
                     <CheckCircle2 className="absolute top-0 left-0 w-5 h-5 text-white dark:text-black opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" />
                   </div>
                   <span className="text-sm text-text-primary leading-relaxed">
-                    I confirm that the information provided is accurate and I agree to AKA FS LOGISTICS’ terms and conditions regarding driver recruitment and data handling.
+                    I confirm that the information provided is accurate and I agree to AKA FS LLC’ terms and conditions regarding driver recruitment and data handling.
                   </span>
                 </label>
               </div>
@@ -913,7 +1110,7 @@ const DriverApplicationForm: React.FC<DriverApplicationFormProps> = ({ isOpen, o
             {currentStep < STEP_COUNT ? (
               <button 
                 onClick={nextStep}
-                disabled={currentStep === 1 && !selectedPosition}
+                disabled={!canContinue}
                 className="flex-1 md:flex-none flex items-center justify-center gap-2 px-8 py-4 bg-lime-dark dark:bg-lime text-white dark:text-[#0A0F1A] font-space font-black text-xs uppercase tracking-widest hover:opacity-90 disabled:opacity-30 transition-all group"
               >
                 Continue
